@@ -37,7 +37,7 @@ ps4-13xx-research/
 
 ## CLI Toolkit: `orbis_elf_abi_auditor.py`
 
-`tools/orbis_elf_abi_auditor.py` is a standalone Python 3.9+ static ELF64 analyzer (zero external dependencies) designed for comparative firmware auditing across Orbis OS and FreeBSD revisions:
+`tools/orbis_elf_abi_auditor.py` is a standalone Python 3.11+ static ELF64 analyzer (zero external dependencies) designed for comparative firmware auditing across Orbis OS and FreeBSD revisions:
 
 - **Program Header & Mitigation Inspection:** Evaluates `PT_LOAD` (`W^X` invariants), `PT_GNU_STACK` (`DEP/NX`), `PT_GNU_RELRO` + `DT_BIND_NOW` (`FULL_RELRO` vs. `PARTIAL_RELRO`), `ET_DYN` / `DF_1_PIE` (`PIE/ASLR`), and `__stack_chk_fail` / `__stack_chk_guard` (`STACK_CANARY`).
 - **Dynamic Symbol Extraction:** Parses `.dynsym` and `.symtab` entries (`STT_FUNC`) to enumerate exported ABI entry points and external library imports (`DT_NEEDED`).
