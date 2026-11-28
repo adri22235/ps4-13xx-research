@@ -1,4 +1,4 @@
-name: ELF64 Auditor Verification
+name: ELF64 & Sysent Auditor Verification
 
 on:
   push:
@@ -19,5 +19,5 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Run ELF64 ABI Auditor Unit Tests
+      - name: Run ELF64 & Sysent Auditor Unit Tests
         run: python3 -m unittest discover -s tests -v

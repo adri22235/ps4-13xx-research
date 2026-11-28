@@ -3,7 +3,7 @@
 orbis_elf_abi_auditor.py — Static ELF64 Mitigation & Differential Symbol Auditor
 for FreeBSD / Orbis OS Userland & Kernel Modules (ISO/IEC 29147 & ISO/IEC 30111).
 
-Zero external dependencies (Python 3.9+ standard library only).
+Zero external dependencies (Python 3.11+ standard library only).
 """
 
 import argparse

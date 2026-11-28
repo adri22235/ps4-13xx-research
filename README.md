@@ -22,36 +22,31 @@ This repository documents FreeBSD-derived Orbis OS internals across system softw
 ps4-13xx-research/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                 # Automated unittest verification workflow
-├── LICENSE                        # MIT License
-├── README.md                      # Architectural specification and CLI usage
+│       └── ci.yml                           # Automated unittest verification workflow (Python 3.11–3.13)
+├── .gitignore                               # Python bytecode & cache exclusions
+├── LICENSE                                  # MIT License
+├── README.md                                # Architectural specification and CLI usage
 ├── tools/
 │   ├── __init__.py
-│   └── orbis_elf_abi_auditor.py   # Zero-dependency ELF64 mitigation & differential symbol auditor
+│   ├── orbis_elf_abi_auditor.py             # Zero-dependency ELF64 mitigation & differential symbol auditor
+│   └── orbis_sysent_boundary_auditor.py     # Zero-dependency FreeBSD/Orbis LP64 `sysent` & syscall boundary auditor
 └── tests/
     ├── __init__.py
-    └── test_auditor.py            # Automated unit test suite with synthetic ELF64 fixtures
+    ├── test_auditor.py                      # Unit tests for ELF64 mitigation & symbol differential auditing
+    └── test_sysent_auditor.py               # Unit tests for LP64 `sysent` table & Capsicum boundary auditing
 ```
 
 ---
 
-## CLI Toolkit: `orbis_elf_abi_auditor.py`
+## CLI Toolkits
 
-`tools/orbis_elf_abi_auditor.py` is a standalone Python 3.11+ static ELF64 analyzer (zero external dependencies) designed for comparative firmware auditing across Orbis OS and FreeBSD revisions:
+### 1. `tools/orbis_elf_abi_auditor.py`
+
+Standalone Python 3.11+ static ELF64 analyzer (zero external dependencies) for comparative firmware auditing across Orbis OS and FreeBSD revisions:
 
 - **Program Header & Mitigation Inspection:** Evaluates `PT_LOAD` (`W^X` invariants), `PT_GNU_STACK` (`DEP/NX`), `PT_GNU_RELRO` + `DT_BIND_NOW` (`FULL_RELRO` vs. `PARTIAL_RELRO`), `ET_DYN` / `DF_1_PIE` (`PIE/ASLR`), and `__stack_chk_fail` / `__stack_chk_guard` (`STACK_CANARY`).
 - **Dynamic Symbol Extraction:** Parses `.dynsym` and `.symtab` entries (`STT_FUNC`) to enumerate exported ABI entry points and external library imports (`DT_NEEDED`).
-- **Differential Revision Comparison (`--diff`):** Computes added/removed exported functions, symbol address shifts, function byte-size deltas (`size_delta`), and mitigation state changes between two firmware revisions (e.g., `13.04` vs. `14.02`).
-
-### Usage
-
-Audit a single ELF64 binary and output a Markdown report:
-
-```bash
-python3 tools/orbis_elf_abi_auditor.py path/to/module_1304.elf --format markdown
-```
-
-Compare two firmware revisions (`13.04` baseline vs. `14.02` target) in JSON format:
+- **Differential Revision Comparison (`--diff`):** Computes added/removed exported functions, symbol address shifts, function byte-size deltas (`size_delta`), and mitigation state changes between two firmware revisions.
 
 ```bash
 python3 tools/orbis_elf_abi_auditor.py path/to/module_1304.elf \
@@ -60,11 +55,25 @@ python3 tools/orbis_elf_abi_auditor.py path/to/module_1304.elf \
   -o diff_1304_1402.json
 ```
 
+### 2. `tools/orbis_sysent_boundary_auditor.py`
+
+Standalone Python 3.11+ kernel syscall table auditor (zero external dependencies) for 48-byte LP64 `struct sysent` arrays in raw kernel dumps or ELF64 kernel images:
+
+- **Automatic Symbol Resolution & Canonical Pointer Validation:** Locates `sysent` via ELF64 symbol tables (or explicit `--offset`), validates `0 <= sy_narg <= 8`, and flags non-canonical `sy_call` / `sy_systrace_args_func` pointers outside the upper-half x86_64 kernel virtual address space (`0xffff800000000000`–`0xffffffffffffffff`).
+- **Capsicum & Locking Boundary Auditing:** Flags sensitive subsystem syscalls (`ioctl`, `execve`, `__sysctl`, `__semctl`, `shmctl`, `sys_dynlib_load_prx`, `sys_mdbg_service`) exposed with `SYF_CAPENABLED` (`0x01`) or unserialized `SYF_NOLOCK` (`0x02`) flags.
+- **Differential `sysent` Revision Analysis (`--diff`):** Tracks `NOSYS_STUB` <-> `ACTIVE` transitions, capability flag hardening (`SYF_CAPENABLED` removals), argument count changes, and handler pointer shifts across firmware builds.
+
+```bash
+python3 tools/orbis_sysent_boundary_auditor.py path/to/kernel_1304.elf \
+  --diff path/to/kernel_1402.elf \
+  --format markdown
+```
+
 ---
 
 ## Verification & Testing
 
-Run the automated unit test suite from the repository root:
+Run the full automated unit test suite from the repository root:
 
 ```bash
 python3 -m unittest discover -s tests -v
