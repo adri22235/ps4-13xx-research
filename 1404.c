@@ -18,16 +18,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.  */
 // 14.04 — Orbis OS Kernel Mitigation & Patch Surface Baseline (WebKit/PSFree kpatch)
 // Research Lab: García Casado Security Research | Adrián García Casado (@adri22235)
 // Standard: ISO/IEC 29147 (CVD) & ISO/IEC 30111 (Vulnerability Handling & RCA)
-// Differential Baseline: 14.02 -> 14.04 bands corroborated via Scene-Collective/ps4-hen
-//   (403ab04) and Scene-Collective/ps4-payload-sdk (3b20550):
-//   - [0x00000000..0x000a5a10]: +0x0   (XFAST_SYSCALL, _sx_xlock, ICC_NVS_WRITE)
-//   - [0x00125711..0x004ea6ce]: -0x90  (NO_BD_PATCH, copy/mem, vm_map, setlogin, SBL path)
-//   - [0x0061cf70..0x007ca29b]: -0x40  (SBL/authmgr/npdrm & upper .text band)
-//   - [.data / .rodata]       : +0x0   (SYSENT=0x01102B70, PRISON0=0x0111FA18)
-// Note: Sites outside the directly published Scene-Collective tables (aio_off,
-// sys_dynlib_load_prx, sys_dynlib_dlsym checks, jmp [rsi] gadget) use the
-// corresponding 14.02 -> 14.04 differential band shift and should be cross-checked
-// against a decrypted 14.04 kernel ELF dump.
+// Verified Sources:
+//   - Scene-Collective/ps4-hen (403ab04) & ps4-payload-sdk (3b20550)
+//   - Dump-verified 14.04 BOOTSTRAP_1404 & PATCH_TABLE["14.04"] (idntusemodz/14.04-Webkit-Testing)
+//     confirming sys_mmap (0x1fb2da/0x1fb2dd), sys_dynlib_dlsym (0x1b7c62/0x1b7c70/0x1b7caf),
+//     sys_dynlib_load_prx (0x1b7694), word-zero (0x2bdb93), copyout (0x2be3ad),
+//     and sysent[11] trampoline (0xab4 -> 0x1102d80).
 
 #include "types.h"
 #include "utils.h"
@@ -53,7 +49,7 @@ __attribute__((always_inline))
 static inline void patch_aio(void *kbase) {
     disable_cr0_wp();
 
-    const u64 aio_off = 0x125711; // Differential 14.02 (0x1257a1) - 0x90
+    const u64 aio_off = 0x125711; // Differential 14.02 (0x1257a1) - 0x90 (pending AIO dump check)
 
     // patch = {0xeb, 0x48}
     write16(kbase, aio_off, 0x48eb);
@@ -127,26 +123,27 @@ __attribute__((always_inline))
 static inline void do_patch(void *kbase) {
     disable_cr0_wp();
 
-    // LightningMods's additional dlsym patches from PPPwn (differential -0x90)
-    write16(kbase, 0x1b7bd3, 0x04eb); // skip check 1 (14.02: 0x1b7c63)
-    write16(kbase, 0x1b7be3, 0x04eb); // skip check 2 (14.02: 0x1b7c73)
-    write16(kbase, 0x1b7c03, 0xe990); // nop + jmp    (14.02: 0x1b7c93)
+    // sys_dynlib_dlsym() near-jump patches (verified in 14.04 PATCH_TABLE: 0f85 -> 90e9)
+    write16(kbase, 0x1b7c62, 0xe990); // dlsym first check
+    write16(kbase, 0x1b7c70, 0xe990); // dlsym second check
 
-    // ChendoChap's patches from pOOBs4
-    write16(kbase, 0x628ac4, 0x00eb); // veriPatch  (-0x40 SBL band; 14.02: 0x628b04)
-    write8(kbase, 0xacd, 0xeb);       // bcopy      (+0x0 low-text band)
-    write8(kbase, 0x2bda0d, 0xeb);    // bzero      (-0x90 copy/mem band; 14.02: 0x2bda9d)
-    write8(kbase, 0x2bda51, 0xeb);    // pagezero   (-0x90 copy/mem band; 14.02: 0x2bdae1)
-    write8(kbase, 0x2bdacd, 0xeb);    // memcpy     (-0x90 verified memcpy_addr=0x2bdac0)
-    write8(kbase, 0x2bdb11, 0xeb);    // pagecopy   (-0x90 copy/mem band; 14.02: 0x2bdba1)
-    write8(kbase, 0x2bdcbd, 0xeb);    // copyin     (-0x90 verified COPYIN_PATCH_1=0x2bdd07)
-    write8(kbase, 0x2be16d, 0xeb);    // copyinstr  (-0x90 verified COPYINSTR_PATCH_1=0x2be1b3)
-    write8(kbase, 0x2be23d, 0xeb);    // copystr    (-0x90 copy/mem band; 14.02: 0x2be2cd)
+    // ChendoChap's patches from pOOBs4 + new 14.04 copy sites
+    write16(kbase, 0x628ac4, 0x00eb); // veriPatch  (-0x40 SBL band; verified 7407 -> eb00)
+    write8(kbase, 0xacd, 0xeb);       // bcopy      (+0x0 low-text band; verified 76 -> eb)
+    write8(kbase, 0x2bda0d, 0xeb);    // bzero      (-0x90 copy/mem band; verified 76 -> eb)
+    write8(kbase, 0x2bda51, 0xeb);    // pagezero   (-0x90 copy/mem band; verified 76 -> eb)
+    write8(kbase, 0x2bdacd, 0xeb);    // memcpy     (-0x90 copy/mem band; verified 76 -> eb)
+    write8(kbase, 0x2bdb11, 0xeb);    // pagecopy   (-0x90 copy/mem band; verified 76 -> eb)
+    write8(kbase, 0x2bdb93, 0xeb);    // word-zero  (new in 14.04; verified 76 -> eb)
+    write8(kbase, 0x2bdcbd, 0xeb);    // copyin     (-0x90 COPYIN_PATCH_1=0x2bdd07)
+    write8(kbase, 0x2be16d, 0xeb);    // copyinstr  (-0x90 COPYINSTR_PATCH_1=0x2be1b3)
+    write8(kbase, 0x2be23d, 0xeb);    // copystr    (-0x90 copy/mem band; verified 76 -> eb)
+    write8(kbase, 0x2be3ad, 0xeb);    // copyout    (new in 14.04; verified 76 -> eb)
 
-    // stop sysVeri from causing a delayed panic on suspend (-0x40 SBL band; 14.02: 0x6293ef)
+    // stop sysVeri from causing a delayed panic on suspend (verified 7541 -> eb00)
     write16(kbase, 0x6293af, 0x00eb);
 
-    // patch amd64_syscall() to allow calling syscalls everywhere (+0x0 low-text band)
+    // patch amd64_syscall() to allow calling syscalls everywhere (verified in BOOTSTRAP_1404)
     write32(kbase, 0x490, 0);
     write8(kbase, 0x4c2, 0xeb);
     write16(kbase, 0x4b9, 0x00eb);
@@ -158,25 +155,26 @@ static inline void do_patch(void *kbase) {
     // patch vm_map_protect() (called by sys_mprotect()) to allow rwx mappings (-0x90; 14.02: 0x2fcebc)
     write16(kbase, 0x2fce2c, 0x04eb);
 
-    // patch sys_dynlib_load_prx() (differential -0x90; 14.02: 0x1b7724)
+    // patch sys_dynlib_load_prx() (verified 0f84 -> 90e9)
     write16(kbase, 0x1b7694, 0xe990);
 
-    // patch sys_dynlib_dlsym() to allow dynamic symbol resolution everywhere (differential -0x90; 14.02: 0x1b7cd8)
-    write32(kbase, 0x1b7c48, 0x013ce990);
+    // patch sys_dynlib_dlsym() to allow dynamic symbol resolution everywhere (verified 0f82 -> 90e90000)
+    write32(kbase, 0x1b7caf, 0x0000e990);
     // patched_function: "xor eax, eax; ret" (-0x90; 14.02: 0x3be790)
     write32(kbase, 0x3be700, 0xc3c03148);
 
-    // patch sys_mmap() to allow rwx mappings: 0x33 -> 0x37 (-0x90; 14.02: 0x1faeda/0x1faedd)
-    write8(kbase, 0x1fae4a, 0x37);
-    write8(kbase, 0x1fae4d, 0x37);
+    // patch sys_mmap() to allow rwx mappings: 0x33 -> 0x37 (verified in BOOTSTRAP_1404)
+    write8(kbase, 0x1fb2da, 0x37);
+    write8(kbase, 0x1fb2dd, 0x37);
 
     // overwrite the entry of syscall 11 (unimplemented) in sysent
-    // Verified SYSENT_addr = 0x01102B70 (+0x0 in Scene-Collective/ps4-hen 403ab04) -> slot 11 = +0x210
+    // Verified in BOOTSTRAP_1404: 0xab4 trampoline (`jmp qword ptr [rsi]`) -> SYSENT[11] = 0x01102d80
+    write16(kbase, 0xab4, 0x26ff);
     const u64 sysent_11_off = 0x1102d80;
     // .sy_narg = 2
     write32(kbase, sysent_11_off, 2);
-    // .sy_call = gadgets['jmp qword ptr [rsi]'] (differential -0x40 upper-text band; 14.02: 0x7ca2db)
-    write64(kbase, sysent_11_off + 8, kbase + 0x7ca29b);
+    // .sy_call = kbase + 0xab4 (`jmp qword ptr [rsi]`)
+    write64(kbase, sysent_11_off + 8, kbase + 0xab4);
     // .sy_thrcnt = SY_THR_STATIC
     write32(kbase, sysent_11_off + 0x2c, 1);
 
