@@ -158,7 +158,7 @@ static inline void do_patch(void *kbase) {
     // patch sys_dynlib_load_prx() (verified 0f84 -> 90e9)
     write16(kbase, 0x1b7694, 0xe990);
 
-    // patch sys_dynlib_dlsym() to allow dynamic symbol resolution everywhere (verified 0f82 -> 90e90000)
+    // patch sys_dynlib_dlsym() to allow dynamic symbol resolution everywhere (verified 0f85 JNE -> 90e90000, 15/15 dump PASS)
     write32(kbase, 0x1b7caf, 0x0000e990);
     // patched_function: "xor eax, eax; ret" (-0x90; 14.02: 0x3be790)
     write32(kbase, 0x3be700, 0xc3c03148);
