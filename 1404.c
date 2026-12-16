@@ -20,10 +20,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.  */
 // Standard: ISO/IEC 29147 (CVD) & ISO/IEC 30111 (Vulnerability Handling & RCA)
 // Verified Sources:
 //   - Scene-Collective/ps4-hen (403ab04) & ps4-payload-sdk (3b20550)
-//   - Dump-verified 14.04 BOOTSTRAP_1404 & PATCH_TABLE["14.04"] (idntusemodz/14.04-Webkit-Testing)
-//     confirming sys_mmap (0x1fb2da/0x1fb2dd), sys_dynlib_dlsym (0x1b7c62/0x1b7c70/0x1b7caf),
-//     sys_dynlib_load_prx (0x1b7694), word-zero (0x2bdb93), copyout (0x2be3ad),
-//     and sysent[11] trampoline (0xab4 -> 0x1102d80).
+//   - Retail PS4UPDATE.PUP kernel_1404.elf (J02702003/r231040, sha256 b715b501..9c78)
+//     via saudid0s/1404hen (fw14_patch_kexec_1404.js & 1404patch.bin):
+//     * 0x000001c0 .. 0x00000acd : +0x0   (XFAST_SYSCALL, amd64_syscall, bcopy)
+//     * 0x00170a56               : native `jmp qword ptr [rsi]` (0xff 0x26) gadget
+//     * 0x001b7694 .. 0x003be700 : -0x90  (dynlib_load_prx, dynlib_dlsym, sys_mmap, copy/mem, mprotect, setuid)
+//     * 0x00628ac4 .. 0x006293af : -0x40  (sysveri delayedPanicCb / delayedPanicSuspend)
+//     * 0x01102d80               : +0x0   (SYSENT[11] = 0x01102b70 + 11 * 0x30)
+//   Note: For blockpool-based delivery, saudid0s/1404hen also applies a 2-byte
+//   DMEM teardown guard at rva 0x427df0 (0f8e -> 90e9) to prevent `failed to free DMEM: 2`.
 
 #include "types.h"
 #include "utils.h"
@@ -123,58 +128,56 @@ __attribute__((always_inline))
 static inline void do_patch(void *kbase) {
     disable_cr0_wp();
 
-    // sys_dynlib_dlsym() near-jump patches (verified in 14.04 PATCH_TABLE: 0f85 -> 90e9)
-    write16(kbase, 0x1b7c62, 0xe990); // dlsym first check
-    write16(kbase, 0x1b7c70, 0xe990); // dlsym second check
+    // LightningMods's additional dlsym patches from PPPwn (verified against retail kernel_1404.elf)
+    write16(kbase, 0x1b7bd3, 0x04eb); // skip check 1 (0f85 -> eb04)
+    write16(kbase, 0x1b7be3, 0x04eb); // skip check 2 (0f84 -> eb04)
+    write16(kbase, 0x1b7c03, 0xe990); // nop + jmp    (0f84 -> 90e9)
 
-    // ChendoChap's patches from pOOBs4 + new 14.04 copy sites
-    write16(kbase, 0x628ac4, 0x00eb); // veriPatch  (-0x40 SBL band; verified 7407 -> eb00)
-    write8(kbase, 0xacd, 0xeb);       // bcopy      (+0x0 low-text band; verified 76 -> eb)
-    write8(kbase, 0x2bda0d, 0xeb);    // bzero      (-0x90 copy/mem band; verified 76 -> eb)
-    write8(kbase, 0x2bda51, 0xeb);    // pagezero   (-0x90 copy/mem band; verified 76 -> eb)
-    write8(kbase, 0x2bdacd, 0xeb);    // memcpy     (-0x90 copy/mem band; verified 76 -> eb)
-    write8(kbase, 0x2bdb11, 0xeb);    // pagecopy   (-0x90 copy/mem band; verified 76 -> eb)
-    write8(kbase, 0x2bdb93, 0xeb);    // word-zero  (new in 14.04; verified 76 -> eb)
-    write8(kbase, 0x2bdcbd, 0xeb);    // copyin     (-0x90 COPYIN_PATCH_1=0x2bdd07)
-    write8(kbase, 0x2be16d, 0xeb);    // copyinstr  (-0x90 COPYINSTR_PATCH_1=0x2be1b3)
-    write8(kbase, 0x2be23d, 0xeb);    // copystr    (-0x90 copy/mem band; verified 76 -> eb)
-    write8(kbase, 0x2be3ad, 0xeb);    // copyout    (new in 14.04; verified 76 -> eb)
+    // ChendoChap's patches from pOOBs4 (verified against retail kernel_1404.elf)
+    write16(kbase, 0x628ac4, 0x00eb); // veriPatch  (7407 -> eb00)
+    write8(kbase, 0xacd, 0xeb);       // bcopy      (76 -> eb)
+    write8(kbase, 0x2bda0d, 0xeb);    // bzero      (76 -> eb)
+    write8(kbase, 0x2bda51, 0xeb);    // pagezero   (76 -> eb)
+    write8(kbase, 0x2bdacd, 0xeb);    // memcpy     (76 -> eb)
+    write8(kbase, 0x2bdb11, 0xeb);    // pagecopy   (76 -> eb)
+    write8(kbase, 0x2bdcbd, 0xeb);    // copyin     (76 -> eb)
+    write8(kbase, 0x2be16d, 0xeb);    // copyinstr  (76 -> eb)
+    write8(kbase, 0x2be23d, 0xeb);    // copystr    (76 -> eb)
 
-    // stop sysVeri from causing a delayed panic on suspend (verified 7541 -> eb00)
+    // stop sysVeri from causing a delayed panic on suspend (7541 -> eb00)
     write16(kbase, 0x6293af, 0x00eb);
 
-    // patch amd64_syscall() to allow calling syscalls everywhere (verified in BOOTSTRAP_1404)
+    // patch amd64_syscall() to allow calling syscalls everywhere (verified +0x0)
     write32(kbase, 0x490, 0);
     write8(kbase, 0x4c2, 0xeb);
     write16(kbase, 0x4b9, 0x00eb);
     write16(kbase, 0x4b5, 0x00eb);
 
-    // patch sys_setuid() to allow freely changing the effective user ID (-0x90; 14.02: 0x392336)
+    // patch sys_setuid() to allow freely changing the effective user ID (74 -> eb)
     write8(kbase, 0x3922a6, 0xeb);
 
-    // patch vm_map_protect() (called by sys_mprotect()) to allow rwx mappings (-0x90; 14.02: 0x2fcebc)
+    // patch vm_map_protect() (called by sys_mprotect()) to allow rwx mappings (0f85 -> eb04)
     write16(kbase, 0x2fce2c, 0x04eb);
 
-    // patch sys_dynlib_load_prx() (verified 0f84 -> 90e9)
+    // patch sys_dynlib_load_prx() (0f84 -> 90e9)
     write16(kbase, 0x1b7694, 0xe990);
 
-    // patch sys_dynlib_dlsym() to allow dynamic symbol resolution everywhere (verified 0f85 JNE -> 90e90000, 15/15 dump PASS)
-    write32(kbase, 0x1b7caf, 0x0000e990);
-    // patched_function: "xor eax, eax; ret" (-0x90; 14.02: 0x3be790)
+    // patch sys_dynlib_dlsym() to allow dynamic symbol resolution everywhere (0f8239010000 -> 90e939010000)
+    write16(kbase, 0x1b7c48, 0xe990);
+    // patched_function: "xor eax, eax; ret" (554889e5 -> 4831c0c3)
     write32(kbase, 0x3be700, 0xc3c03148);
 
-    // patch sys_mmap() to allow rwx mappings: 0x33 -> 0x37 (verified in BOOTSTRAP_1404)
-    write8(kbase, 0x1fb2da, 0x37);
-    write8(kbase, 0x1fb2dd, 0x37);
+    // patch sys_mmap() to allow rwx mappings: 0x33 -> 0x37 (verified against retail kernel_1404.elf)
+    write8(kbase, 0x1fae4a, 0x37);
+    write8(kbase, 0x1fae4d, 0x37);
 
     // overwrite the entry of syscall 11 (unimplemented) in sysent
-    // Verified in BOOTSTRAP_1404: 0xab4 trampoline (`jmp qword ptr [rsi]`) -> SYSENT[11] = 0x01102d80
-    write16(kbase, 0xab4, 0x26ff);
+    // Verified: native `jmp qword ptr [rsi]` (0xff 0x26) at kbase + 0x170a56 -> SYSENT[11] = 0x01102d80
     const u64 sysent_11_off = 0x1102d80;
     // .sy_narg = 2
     write32(kbase, sysent_11_off, 2);
-    // .sy_call = kbase + 0xab4 (`jmp qword ptr [rsi]`)
-    write64(kbase, sysent_11_off + 8, kbase + 0xab4);
+    // .sy_call = kbase + 0x170a56 (`jmp qword ptr [rsi]`)
+    write64(kbase, sysent_11_off + 8, kbase + 0x170a56);
     // .sy_thrcnt = SY_THR_STATIC
     write32(kbase, sysent_11_off + 0x2c, 1);
 
