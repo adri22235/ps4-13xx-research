@@ -44,17 +44,23 @@ KNOWN_MODULE_BASELINES: Dict[str, Dict[str, object]] = {
     },
 }
 
-# Verified reference manifest snapshot for FW 14.05 (released 2026-12-15, CDN build 2026_1208)
+# Verified reference manifest snapshot for FW 14.05 (released 2026-12-15, CDN build 2026_1208, Orbis J02702842)
 REFERENCE_1405_MANIFEST: Dict[str, object] = {
     "label": "14.05",
     "version": "14.050.000",
     "sdk_version": "14.050.001",
+    "orbis_build_id": "J02702842",
     "force_update_level0": "13.520.000",
     "build_stamp": "2026_1208",
     "system_pup_size": 504153600,
     "system_pup_md5": "9a72eb684eeaa2950c3c15b189e616eb",
     "recovery_pup_size": 1084461056,
     "recovery_pup_md5": "e6e51534cbb6ddf22a9a945ffef457a0",
+    "webkit_branch": "1400.Neko.ORBIS.Dist",
+    "webkit_decrypted_size": 70501808,
+    "webkit_decrypted_sha256": "6fc032d3252bff5dc7ac057b98d4bc72a8c22ebed7a9c894cef41b9e0bc8cb05",
+    "libkernel_web_decrypted_size": 448824,
+    "libkernel_web_decrypted_sha256": "310ff4f108f415639285258dcea12729efab3cc7b7b8905a7d4d97e26f54a95a",
 }
 
 _PUP_URL_RE = re.compile(r"/image/(\d{4}_\d{4})/(sys|rec)_([0-9a-fA-F]{32})/PS4UPDATE\.PUP")
