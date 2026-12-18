@@ -1,8 +1,8 @@
-# Orbis OS (13.04 / 14.00 / 14.02) Systems Architecture & Defensive Security Research
+# Orbis OS (13.04 / 14.00 / 14.02 / 14.04 / 14.05) Systems Architecture & Defensive Security Research
 
 Open-source systems engineering and defensive security research repository maintained by **Adrián García Casado** (`@adri22235`, García Casado Security Research).
 
-This repository documents FreeBSD-derived Orbis OS internals across system software revisions **13.04**, **14.00**, and **14.02**, focusing on privilege isolation boundaries, kernel/userland ABI invariants, exploit mitigation verification, and differential binary auditing aligned with **ISO/IEC 29147** (Vulnerability Disclosure) and **ISO/IEC 30111** (Vulnerability Handling Processes and Root-Cause Analysis).
+This repository documents FreeBSD-derived Orbis OS internals across system software revisions **13.04**, **14.00**, **14.02**, **14.04**, and **14.05**, focusing on privilege isolation boundaries, kernel/userland ABI invariants, official PUP manifest telemetry, exploit mitigation verification, and differential binary auditing aligned with **ISO/IEC 29147** (Vulnerability Disclosure) and **ISO/IEC 30111** (Vulnerability Handling Processes and Root-Cause Analysis).
 
 ---
 
@@ -26,13 +26,21 @@ ps4-13xx-research/
 ├── .gitignore                               # Python bytecode & cache exclusions
 ├── LICENSE                                  # MIT License
 ├── README.md                                # Architectural specification and CLI usage
+├── docs/
+│   ├── PS4_1402_VULNERABILITIES.md          # FW 14.02 vulnerability & subsystem notes
+│   ├── PS4_1404_DIFFERENTIAL_ANALYSIS.md    # FW 14.02 -> 14.04 differential kernel & userland audit
+│   └── PS4_1405_DIFFERENTIAL_ANALYSIS.md    # FW 14.05 official PUP telemetry & differential audit protocol
 ├── tools/
 │   ├── __init__.py
 │   ├── orbis_elf_abi_auditor.py             # Zero-dependency ELF64 mitigation & differential symbol auditor
+│   ├── orbis_kpatch_preflight.py            # Static kpatch & hen-offsets preflight auditor (blocks unverified FW targets)
+│   ├── orbis_pup_manifest_auditor.py        # Sony ps4-updatelist.xml cross-region & decrypted module SHA-256 parity auditor
 │   └── orbis_sysent_boundary_auditor.py     # Zero-dependency FreeBSD/Orbis LP64 `sysent` & syscall boundary auditor
 └── tests/
     ├── __init__.py
     ├── test_auditor.py                      # Unit tests for ELF64 mitigation & symbol differential auditing
+    ├── test_kpatch_preflight.py             # Unit tests for kpatch preflight & 14.05 anti-blind-write guard
+    ├── test_pup_manifest_auditor.py         # Unit tests for Sony PUP manifest parsing & module drift detection
     └── test_sysent_auditor.py               # Unit tests for LP64 `sysent` table & Capsicum boundary auditing
 ```
 
@@ -67,6 +75,25 @@ Standalone Python 3.11+ kernel syscall table auditor (zero external dependencies
 python3 tools/orbis_sysent_boundary_auditor.py path/to/kernel_1304.elf \
   --diff path/to/kernel_1402.elf \
   --format markdown
+```
+
+### 3. `tools/orbis_pup_manifest_auditor.py`
+
+Standalone Python 3.11+ Sony `ps4-updatelist.xml` & module SHA-256 parity auditor (zero external dependencies):
+
+- **Official PUP Telemetry & Cross-Region Parity:** Fetches or parses `ps4-updatelist.xml` for `eu`, `us`, and `jp`, extracting release label, SDK version, CDN build stamp (`YYYY_MMDD`), `force_update` floor, System/Recovery PUP sizes, and MD5 digests to verify global build consistency.
+- **Module Drift Detection (`--module-dir`):** Hashes decrypted `libSceNKWebKit.sprx`, `libkernel_web.sprx`, and `kernel.elf` against corroborated `13.50–14.04` baselines to flag silent security rebuilds in `14.05+`.
+
+```bash
+python3 tools/orbis_pup_manifest_auditor.py --fetch eu us jp --format markdown
+```
+
+### 4. `tools/orbis_kpatch_preflight.py`
+
+Static pre-flight verifier for kpatch sources/binaries and `ps4-hen` offset tables — enforces `sysent` alignment, catches `0xDEADC0DE` sentinels, verifies `RET` (`0xC3`) epilogues, and refuses unverified targets such as `14.05` (`UNVERIFIED_FW_TARGET`) until corroborated dumps exist.
+
+```bash
+python3 tools/orbis_kpatch_preflight.py 1404.c --fw 14.04 --bin 1404.bin
 ```
 
 ---

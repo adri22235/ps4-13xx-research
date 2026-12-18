@@ -59,6 +59,11 @@ class TestOrbisKpatchPreflight(unittest.TestCase):
             self.assertEqual(report.status, "FAIL")
             self.assertTrue(any(f.code == "MISSING_RET_EPILOGUE" for f in report.findings))
 
+    def test_unverified_1405_target_fails_preflight(self) -> None:
+        report = audit_kpatch_c_and_bin(REPO_ROOT / "1404.c", "14.05", REPO_ROOT / "1404.bin")
+        self.assertEqual(report.status, "FAIL")
+        self.assertTrue(any(f.code == "UNVERIFIED_FW_TARGET" for f in report.findings))
+
 
 if __name__ == "__main__":
     unittest.main()

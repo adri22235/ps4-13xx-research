@@ -30,6 +30,9 @@ EXPECTED_1404_ANCHORS: Dict[str, int] = {
     "sysent_11_off": 0x01102D80,
 }
 
+# Firmwares released without corroborated decrypted retail kernel dumps in this repo
+UNVERIFIED_FIRMWARES = {"14.05"}
+
 SENTINEL_BAD_VALUE = 0xDEADC0DE
 
 
@@ -96,6 +99,16 @@ def audit_hen_offsets(source: str, firmware: str, target_name: str) -> Preflight
     entries = parse_hen_offsets_c(source)
     findings: List[AuditFinding] = []
 
+    if firmware in UNVERIFIED_FIRMWARES:
+        findings.append(
+            AuditFinding(
+                "ERROR",
+                "UNVERIFIED_FW_TARGET",
+                f"FW {firmware} lacks corroborated kernel dump offsets in this repo; "
+                "refusing blind offset reuse under ISO/IEC 29147.",
+            )
+        )
+
     if not entries:
         findings.append(
             AuditFinding("ERROR", "EMPTY_TABLE", "No struct kpayload_offsets entries found.")
@@ -150,6 +163,16 @@ def audit_kpatch_c_and_bin(
         for m in re.finditer(r"\bconst\s+u64\s+([A-Za-z0-9_]+)\s*=\s*(0x[0-9a-fA-F]+)\s*;", source)
     }
     writes = parse_kpatch_writes(source)
+    if firmware in UNVERIFIED_FIRMWARES:
+        findings.append(
+            AuditFinding(
+                "ERROR",
+                "UNVERIFIED_FW_TARGET",
+                f"FW {firmware} lacks corroborated kernel dump offsets in this repo; "
+                "refusing blind kpatch application under ISO/IEC 29147.",
+            )
+        )
+
     if not writes:
         findings.append(AuditFinding("ERROR", "NO_WRITES", "No write8/16/32/64 operations found."))
 
