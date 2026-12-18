@@ -68,7 +68,20 @@ Comparing normalized assertion/source paths between `1300.Neko.ORBIS.Dist` (`14.
 
 ---
 
-## 4. Kernel Status & Zero Blind-Write Policy (ISO/IEC 29147)
+## 4. `libSceNKWebKit.sprx` ROP-Surface & Gadget RVA Map (`webkit_gadgets_1405.js`)
+
+Because `1400.Neko.ORBIS.Dist` grew `PT_LOAD[0]` (`PF_R | PF_X`) by `+239,176 B`, [`webkit_gadgets_1405.js`](../webkit_gadgets_1405.js) catalogs all verified executable-segment virtual RVAs audited with [`tools/orbis_webkit_gadget_auditor.py`](../tools/orbis_webkit_gadget_auditor.py) (`PASS`: `31` verified RVAs + `1` confirmed absent):
+
+- **Address-Space Correction vs. `14.02`/`14.04`:** In `libSceNKWebKit.sprx`, `PT_LOAD[0]` (`PF_R | PF_X`) begins at **file offset `0x4000`** with `vaddr = 0x0`. Prior files ([`webkit_gadgets_1402.js`](../webkit_gadgets_1402.js), [`webkit_gadgets_1404.js`](../webkit_gadgets_1404.js)) recorded raw file offsets (`RVA + 0x4000`) and placed `wk_XCHG_RAX_RSP_RET` at `0x3f755a8` inside non-executable `PT_SCE_DYNLIBDATA` (`memsz = 0`). [`webkit_gadgets_1405.js`](../webkit_gadgets_1405.js) stores strict `PT_LOAD[0]` virtual RVAs (`file_offset - 0x4000`).
+- **Stack Pivot & System V AMD64 Register Coverage (`14.05` `PT_LOAD[0]` RX):**
+  - `wk_XCHG_RAX_RSP_RET`: `null` (`0` occurrences of `xchg rax, rsp; ret` in `PT_LOAD[0]` RX across both `1300.Neko` and `1400.Neko`).
+  - `wk_PUSH_RDX_POP_RSP_RET`: `0x02AE81CA` (`52 5c c3`, vs `0x02ABCCAA` in `13.04–14.04`, delta `+0x2B520`).
+  - `wk_RET`: `0x00000032` (`+0x0` in CRT0 stub), `wk_LEAVE_RET`: `0x000B7DA1` (`+0x9FAAA`), `wk_POP_RDI_RET`: `0x0000F7AD` (`-0x4CCD3`), `wk_POP_RSI_RET`: `0x000BE855` (`+0x503F7`), `wk_POP_RDX_RET`: `0x00181B00` (`+0x55546`), `wk_POP_RCX_RET`: `0x00013E4B` (`-0x7C93`), `wk_POP_RAX_RET`: `0x0002EC83` (`+0x1E77F`), `wk_POP_R8_RET`: `0x01761991` (`41 58 c3`), `wk_POP_R9_RET`: `0x007B3621` (`4b 59 c3`).
+  - `wk_MOV_QWORD_RDI_RAX_RET`: `0x0001F85B`, `wk_MOV_RAX_QWORD_RAX_RET`: `0x0003D4F9`, `wk_MOV_RAX_QWORD_RDI_RET`: `0x000FD680`.
+
+---
+
+## 5. Kernel Status & Zero Blind-Write Policy (ISO/IEC 29147)
 
 - The userland dump (`1405.7z`) does **not** contain a decrypted retail `kernel_1405.elf`.
 - Until a decrypted retail `kernel_1405.elf` is audited directly with `orbis_elf_abi_auditor.py` and `orbis_sysent_boundary_auditor.py`, **no `14.04` kernel RVAs or kpatch blobs may be reused on `14.05`**. [`tools/orbis_kpatch_preflight.py`](../tools/orbis_kpatch_preflight.py) enforces this automatically (`UNVERIFIED_FW_TARGET`).
@@ -77,5 +90,6 @@ Comparing normalized assertion/source paths between `1300.Neko.ORBIS.Dist` (`14.
 # Reproducible verification commands
 python3 tools/orbis_pup_manifest_auditor.py --fetch eu us jp --format markdown
 python3 tools/orbis_elf_abi_auditor.py path/to/webkit_1404.elf --diff path/to/webkit_1405.elf --format markdown
+python3 tools/orbis_webkit_gadget_auditor.py path/to/webkit_1405.elf --verify-js webkit_gadgets_1405.js
 python3 -m unittest discover -s tests -v
 ```

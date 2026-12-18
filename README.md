@@ -35,13 +35,18 @@ ps4-13xx-research/
 │   ├── orbis_elf_abi_auditor.py             # Zero-dependency ELF64 mitigation & differential symbol auditor
 │   ├── orbis_kpatch_preflight.py            # Static kpatch & hen-offsets preflight auditor (blocks unverified FW targets)
 │   ├── orbis_pup_manifest_auditor.py        # Sony ps4-updatelist.xml cross-region & decrypted module SHA-256 parity auditor
-│   └── orbis_sysent_boundary_auditor.py     # Zero-dependency FreeBSD/Orbis LP64 `sysent` & syscall boundary auditor
+│   ├── orbis_sysent_boundary_auditor.py     # Zero-dependency FreeBSD/Orbis LP64 `sysent` & syscall boundary auditor
+│   └── orbis_webkit_gadget_auditor.py       # Zero-dependency ELF64 PT_LOAD (PF_X) WebKit gadget RVA verifier & diff auditor
+├── webkit_gadgets_1402.js                   # FW 14.02 baseline WebKit gadget table
+├── webkit_gadgets_1404.js                   # FW 14.04 WebKit gadget table
+├── webkit_gadgets_1405.js                   # FW 14.05 (J02702842 / 1400.Neko) verified PT_LOAD[0] RX virtual RVA catalog
 └── tests/
     ├── __init__.py
     ├── test_auditor.py                      # Unit tests for ELF64 mitigation & symbol differential auditing
     ├── test_kpatch_preflight.py             # Unit tests for kpatch preflight & 14.05 anti-blind-write guard
     ├── test_pup_manifest_auditor.py         # Unit tests for Sony PUP manifest parsing & module drift detection
-    └── test_sysent_auditor.py               # Unit tests for LP64 `sysent` table & Capsicum boundary auditing
+    ├── test_sysent_auditor.py               # Unit tests for LP64 `sysent` table & Capsicum boundary auditing
+    └── test_webkit_gadget_auditor.py        # Unit tests for ELF64 PT_LOAD gadget verification & 14.05 schema bounds
 ```
 
 ---
@@ -94,6 +99,17 @@ Static pre-flight verifier for kpatch sources/binaries and `ps4-hen` offset tabl
 
 ```bash
 python3 tools/orbis_kpatch_preflight.py 1404.c --fw 14.04 --bin 1404.bin
+```
+
+### 5. `tools/orbis_webkit_gadget_auditor.py`
+
+Standalone Python 3.11+ ELF64 `PT_LOAD` (`PF_X`) WebKit ROP-surface verifier and differential auditor (zero external dependencies):
+
+- **Executable Segment Verification (`--verify-js`):** Confirms that every non-null `wk_*` RVA in `webkit_gadgets_*.js` resolves inside an executable `PT_LOAD` (`PF_X`) segment (`vaddr = 0x0`, `file_offset = 0x4000` in `libSceNKWebKit.sprx`) and matches its x86-64 instruction bytes, catching non-executable `PT_SCE_DYNLIBDATA` hits or raw file-offset bias errors.
+- **Differential Surface Comparison (`--diff`):** Compares gadget occurrence counts and shifted first RVAs across firmware branches (`1300.Neko.ORBIS.Dist` vs. `1400.Neko.ORBIS.Dist`).
+
+```bash
+python3 tools/orbis_webkit_gadget_auditor.py path/to/libSceNKWebKit_1405.sprx --verify-js webkit_gadgets_1405.js
 ```
 
 ---
