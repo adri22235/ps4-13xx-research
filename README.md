@@ -37,6 +37,9 @@ ps4-13xx-research/
 │   ├── orbis_pup_manifest_auditor.py        # Sony ps4-updatelist.xml cross-region & decrypted module SHA-256 parity auditor
 │   ├── orbis_sysent_boundary_auditor.py     # Zero-dependency FreeBSD/Orbis LP64 `sysent` & syscall boundary auditor
 │   └── orbis_webkit_gadget_auditor.py       # Zero-dependency ELF64 PT_LOAD (PF_X) WebKit gadget RVA verifier & diff auditor
+├── exploit_1402.html                          # FW 14.02 WebKit ROP & mitigation audit UI
+├── exploit_1404.html                          # FW 14.04 WebKit ROP & mitigation audit UI (J02702003)
+├── exploit_1405.html                          # FW 14.05 WebKit ROP & mitigation audit UI (J02702842)
 ├── webkit_gadgets_1402.js                   # FW 14.02 baseline WebKit gadget table
 ├── webkit_gadgets_1404.js                   # FW 14.04 WebKit gadget table
 ├── webkit_gadgets_1405.js                   # FW 14.05 (J02702842 / 1400.Neko) verified PT_LOAD[0] RX virtual RVA catalog
