@@ -84,12 +84,26 @@ Because `1400.Neko.ORBIS.Dist` grew `PT_LOAD[0]` (`PF_R | PF_X`) by `+239,176 B`
 ## 5. Kernel Status & Zero Blind-Write Policy (ISO/IEC 29147)
 
 - The userland dump (`1405.7z`) does **not** contain a decrypted retail `kernel_1405.elf`.
-- Until a decrypted retail `kernel_1405.elf` is audited directly with `orbis_elf_abi_auditor.py` and `orbis_sysent_boundary_auditor.py`, **no `14.04` kernel RVAs or kpatch blobs may be reused on `14.05`**. [`tools/orbis_kpatch_preflight.py`](../tools/orbis_kpatch_preflight.py) enforces this automatically (`UNVERIFIED_FW_TARGET`).
+- Upstream `Scene-Collective/ps4-hen` (`d37f82c`, 2026-12-17) and `Scene-Collective/ps4-payload-sdk` (`eca4c7c`, 2026-12-17) published corroborated `14.04 -> 14.05` kernel offset bands:
+  - `0x000001c0 .. 0x000096e0`: `+0x0` (`XFAST_SYSCALL`, `malloc`, `free`)
+  - `0x00030f66`: `+0x80` (`DEPTH_LIMIT_PATCH`)
+  - `0x00059df0 .. 0x000a5a10`: `+0x380` (`PMAP_PROTECT`, `_sx_xlock`, `ICC_NVS_WRITE`)
+  - `0x001d6333 .. 0x001e0650`: `+0x620` (`NO_BD_PATCH`, `fpu_kern_enter`/`leave`)
+  - `0x001f9470 .. 0x002f8430`: `+0x7f0` (`Sha256Hmac`, `memset`, `MMAP_SELF_3`, `memcpy`, `COPYOUT`, `COPYIN`, `COPYINSTR`, `vm_map_*`)
+  - `0x00341b80 .. 0x003b3bc0`: `+0xb30` (`AesCbc*`, `proc_rwmem`, `strlen`, `SETLOGIN_PATCH`, `memcmp`, `MMAP_SELF_1/2`)
+  - `0x00478b04 .. 0x004ea6ce`: `+0x1250` (`DISABLE_ASLR`, `REG_MGR_SET_INT`, `DEBUG_SETTINGS_ERROR_PATCH_*`)
+  - `0x0061cf70 .. 0x0064fce0`: `+0x1260` (`sceSblDriverSendMsg_0`, `sceSblKeymgr*`, `sceSblServiceMailbox`, `NPDRM_*`, `DEBUG_RIF_PATCH_*`)
+  - `0x0069ea40 .. 0x006a406a`: `+0x12a0` (`PFS_SIGNATURE_CHECK_PATCH`, `mountpfs__sceSblPfsSetKeys_hook1/2`)
+  - `.data` / `.rodata` (`0x01102b70+`): `+0x0` (`SYSENT_addr = 0x01102B70`, slot 11 = `0x01102D80`, `PRISON0_addr = 0x0111FA18`, `ROOTVNODE_addr = 0x02136E90`)
+- [`1405.c`](../1405.c) encodes a differential kpatch baseline using those corroborated bands, while marking unbridged sub-bands (`aio_off = 0x125d31`, `KEXEC_GADGET = 0x171076`, `sys_dynlib_*` `0x1b7cb4..0x1b8268`, and `dlsym` stub `0x3bf230`) as pending verification against a decrypted retail `kernel_1405.elf`.
+- Until a decrypted retail `kernel_1405.elf` is audited directly with `orbis_elf_abi_auditor.py` and `orbis_sysent_boundary_auditor.py`, **no `14.05` kpatch blob may be deployed at runtime**. [`tools/orbis_kpatch_preflight.py`](../tools/orbis_kpatch_preflight.py) enforces this automatically (`UNVERIFIED_FW_TARGET`).
 
 ```bash
 # Reproducible verification commands
+make clean && make
 python3 tools/orbis_pup_manifest_auditor.py --fetch eu us jp --format markdown
 python3 tools/orbis_elf_abi_auditor.py path/to/webkit_1404.elf --diff path/to/webkit_1405.elf --format markdown
 python3 tools/orbis_webkit_gadget_auditor.py path/to/webkit_1405.elf --verify-js webkit_gadgets_1405.js
+python3 scripts/export_kpatch_b64.py 1405.bin --fw 14.05
 python3 -m unittest discover -s tests -v
 ```

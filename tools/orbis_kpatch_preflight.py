@@ -22,12 +22,19 @@ KNOWN_SYSENT_BASES: Dict[str, int] = {
     "14.00": 0x01102B70,
     "14.02": 0x01102B70,
     "14.04": 0x01102B70,
+    "14.05": 0x01102B70,
 }
 
-# Verified 14.04 kpatch anchor expectations relative to kernel base
-EXPECTED_1404_ANCHORS: Dict[str, int] = {
-    "xfast_syscall_off": 0x1C0,
-    "sysent_11_off": 0x01102D80,
+# Verified 14.04 / 14.05 kpatch anchor expectations relative to kernel base
+EXPECTED_ANCHORS_BY_FW: Dict[str, Dict[str, int]] = {
+    "14.04": {
+        "xfast_syscall_off": 0x1C0,
+        "sysent_11_off": 0x01102D80,
+    },
+    "14.05": {
+        "xfast_syscall_off": 0x1C0,
+        "sysent_11_off": 0x01102D80,
+    },
 }
 
 # Firmwares released without corroborated decrypted retail kernel dumps in this repo
@@ -176,15 +183,16 @@ def audit_kpatch_c_and_bin(
     if not writes:
         findings.append(AuditFinding("ERROR", "NO_WRITES", "No write8/16/32/64 operations found."))
 
-    if firmware == "14.04":
-        for key, expected in EXPECTED_1404_ANCHORS.items():
+    expected_anchors = EXPECTED_ANCHORS_BY_FW.get(firmware)
+    if expected_anchors is not None:
+        for key, expected in expected_anchors.items():
             actual = constants.get(key)
             if actual != expected:
                 findings.append(
                     AuditFinding(
                         "ERROR",
                         "ANCHOR_MISMATCH",
-                        f"{key}={actual!r} (expected {expected:#x} for FW 14.04).",
+                        f"{key}={actual!r} (expected {expected:#x} for FW {firmware}).",
                     )
                 )
 

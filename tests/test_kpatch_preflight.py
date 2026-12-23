@@ -23,6 +23,18 @@ class TestOrbisKpatchPreflight(unittest.TestCase):
         self.assertGreaterEqual(report.metrics["write_count"], 20)
         self.assertTrue(report.metrics["ends_with_ret"])
 
+    def test_1405_c_and_bin_pass_preflight(self) -> None:
+        report = audit_kpatch_c_and_bin(
+            REPO_ROOT / "1405.c",
+            "14.05",
+            REPO_ROOT / "1405.bin",
+        )
+        codes = {f.code for f in report.findings}
+        self.assertEqual(report.status, "FAIL")
+        self.assertEqual(codes, {"UNVERIFIED_FW_TARGET"})
+        self.assertGreaterEqual(report.metrics["write_count"], 20)
+        self.assertTrue(report.metrics["ends_with_ret"])
+
     def test_hen_offsets_detects_deadc0de_and_sysent_mismatch(self) -> None:
         sample = """
         const struct kpayload_offsets offsets_test = {
