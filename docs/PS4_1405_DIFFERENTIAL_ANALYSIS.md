@@ -95,7 +95,8 @@ Because `1400.Neko.ORBIS.Dist` grew `PT_LOAD[0]` (`PF_R | PF_X`) by `+239,176 B`
   - `0x0061cf70 .. 0x0064fce0`: `+0x1260` (`sceSblDriverSendMsg_0`, `sceSblKeymgr*`, `sceSblServiceMailbox`, `NPDRM_*`, `DEBUG_RIF_PATCH_*`)
   - `0x0069ea40 .. 0x006a406a`: `+0x12a0` (`PFS_SIGNATURE_CHECK_PATCH`, `mountpfs__sceSblPfsSetKeys_hook1/2`)
   - `.data` / `.rodata` (`0x01102b70+`): `+0x0` (`SYSENT_addr = 0x01102B70`, slot 11 = `0x01102D80`, `PRISON0_addr = 0x0111FA18`, `ROOTVNODE_addr = 0x02136E90`)
-- [`1405.c`](../1405.c) encodes a differential kpatch baseline using those corroborated bands, while marking unbridged sub-bands (`aio_off = 0x125d31`, `KEXEC_GADGET = 0x171076`, `sys_dynlib_*` `0x1b7cb4..0x1b8268`, and `dlsym` stub `0x3bf230`) as pending verification against a decrypted retail `kernel_1405.elf`.
+- [`1405.c`](../1405.c) aligns all `do_patch` / `patch_aio` sites with the corroborated `Scene-Collective/ps4-hen` (`d37f82c`) bands and the live `14.05` `X1408S` patch table:
+  - `aio_off = 0x125db1` (`+0x6a0` vs `14.04`), `sys_dynlib_load_prx` / `sys_dynlib_dlsym` (`0x1b7cb4`, `0x1b81f3`, `0x1b8203`, `0x1b8223`, `0x1b8268`, `+0x620`), `sys_mmap` (`0x1fb63a`/`0x1fb63d`, `+0x7f0`), copy bounds (`0xacd`, `0x2be1fd`..`0x2beb9d` incl. `word-zero` `0x2be383` and `copyout` `0x2beb9d`), `vm_map_protect` (`0x2fd6bc`, `+0x890` vs `14.04`), `sys_setuid` (`0x392dd6`, `+0xb30`), `dlsym` stub (`0x3bf230`, `+0xb30`), `veriPatch`/`sysVeri` (`0x629d24`/`0x62a60f`, `+0x1260`), and `0xab4` trampoline (`ff 26`) -> `SYSENT[11]` (`0x01102d80`).
 - Until a decrypted retail `kernel_1405.elf` is audited directly with `orbis_elf_abi_auditor.py` and `orbis_sysent_boundary_auditor.py`, **no `14.05` kpatch blob may be deployed at runtime**. [`tools/orbis_kpatch_preflight.py`](../tools/orbis_kpatch_preflight.py) enforces this automatically (`UNVERIFIED_FW_TARGET`).
 
 ```bash
